@@ -32,7 +32,7 @@ from propagate import (  # noqa: E402
     trajectory_samples,
     propagate_tle,
 )
-from screening import screen_object  # noqa: E402
+from screening import screen_object, sense_proximity  # noqa: E402
 
 
 def parse_utc(value: str | None = None):
@@ -44,7 +44,7 @@ def parse_utc(value: str | None = None):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _satrec_cache, _ids, _types, _startup_error
+    global _satrec_cache, _ids, _types, _names_by_id, _aci_by_id, _decision_by_id, _startup_error
     await ensure_indexes()
     await ensure_demo_user()
     try:
@@ -52,6 +52,18 @@ async def lifespan(app: FastAPI):
         frame = store.require()
         _ids = frame["ID"].astype(str).tolist()
         _types = frame["Type"].astype(str).tolist()
+        _names_by_id = {
+            str(oid): (None if str(name) == "nan" else str(name))
+            for oid, name in zip(frame["ID"], frame["Name"])
+        }
+        _aci_by_id = {
+            str(oid): (None if aci != aci else float(aci))
+            for oid, aci in zip(frame["ID"], frame["ACI"])
+        }
+        _decision_by_id = {
+            str(oid): (None if str(dec) == "nan" else str(dec))
+            for oid, dec in zip(frame["ID"], frame["Decision"])
+        }
         _satrec_cache = build_satrec_cache(frame)
         _startup_error = None
         print(f"ORBIS catalog loaded: {len(frame)} objects, {len(_satrec_cache)} TLE slots")
@@ -117,6 +129,9 @@ app.add_middleware(
 _satrec_cache: list = []
 _ids: list[str] = []
 _types: list[str] = []
+_names_by_id: dict[str, Optional[str]] = {}
+_aci_by_id: dict[str, Optional[float]] = {}
+_decision_by_id: dict[str, Optional[str]] = {}
 _startup_error: Optional[str] = None
 
 
@@ -253,6 +268,40 @@ async def get_object_trajectory(object_id: str, hours: float = Query(1.5, gt=0, 
 async def get_object_telemetry(object_id: str, hours: float = Query(1.0, gt=0, le=24), step_minutes: float = Query(1.0, ge=0.25, le=60), start_utc: Optional[str] = None) -> dict[str, Any]:
     traj = await get_object_trajectory(object_id, hours, step_minutes, start_utc)
     return {"object_id": object_id, "status": traj.get("status", "NOT_CALCULATED"), "points": traj.get("samples", [])}
+
+
+@api_router.get("/objects/{object_id}/proximity")
+async def get_object_proximity(
+    object_id: str,
+    radius_km: float = Query(250.0, gt=0, le=5000.0),
+    limit: int = Query(10, ge=1, le=50),
+    utc: Optional[str] = None,
+) -> dict[str, Any]:
+    row = await store.get_row_async(object_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Object {object_id} not found.")
+    obj = row_to_object(row)
+    if not obj.get("tle_line1") or not obj.get("tle_line2"):
+        raise HTTPException(status_code=400, detail="Target has no TLE.")
+    if not _satrec_cache:
+        raise HTTPException(status_code=503, detail="DATASET UNAVAILABLE")
+    dt = parse_utc(utc)
+    return await run_in_threadpool(
+        sense_proximity,
+        target_id=str(obj["id"]),
+        target_name=obj.get("name"),
+        target_tle1=str(obj["tle_line1"]),
+        target_tle2=str(obj["tle_line2"]),
+        satrecs=_satrec_cache,
+        ids=_ids,
+        types=_types,
+        names_by_id=_names_by_id,
+        aci_by_id=_aci_by_id,
+        decision_by_id=_decision_by_id,
+        dt=dt,
+        radius_km=radius_km,
+        limit=limit,
+    )
 
 
 @api_router.get("/positions")

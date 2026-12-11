@@ -43,7 +43,56 @@ export interface PaginatedObjects { page: number; limit: number; total: number; 
 export interface TrajectoryResponse { object_id: string; name?: string; status: string; sample_count?: number; samples: ObjectState[] }
 export interface TelemetryPoint extends ObjectState { utc: string }
 export interface TelemetryResponse { object_id: string; status: string; points: TelemetryPoint[] }
-export interface ScreeningRow { object_id: string; object_name: string | null; object_type: string | null; minimum_separation_km: number; tca_utc: string; status: string }
+export interface ScreeningRow {
+  object_id: string;
+  object_name: string | null;
+  object_type: string | null;
+  minimum_separation_km: number;
+  tca_utc: string;
+  time_to_tca_min?: number;
+  proximity_alert?: string;
+  relative_velocity_km_s?: number;
+  closing_rate_km_s?: number;
+  radial_miss_km?: number;
+  in_track_miss_km?: number;
+  cross_track_miss_km?: number;
+  status: string;
+}
+export interface ProximityNeighbor {
+  object_id: string;
+  object_name: string | null;
+  object_type: string | null;
+  instant_distance_km: number;
+  predicted_min_km: number;
+  predicted_tca_utc: string;
+  relative_velocity_km_s: number;
+  closing_rate_km_s: number;
+  approach_state: "APPROACHING" | "RECEDING" | "PARALLEL" | string;
+  radial_km: number;
+  in_track_km: number;
+  cross_track_km: number;
+  within_radius: boolean;
+  alert_level: string;
+  aci: number | null;
+  decision: Decision | null;
+  globe_xyz: Vec3 | null;
+}
+export interface ProximitySensorResponse {
+  object_id: string;
+  object_name: string | null;
+  utc: string;
+  sensor_radius_km: number;
+  status: string;
+  alert_level: string;
+  objects_scanned: number;
+  within_radius_count: number;
+  nearest_distance_km: number | null;
+  predicted_min_30m_km?: number | null;
+  nearest_objects: ProximityNeighbor[];
+  method: string;
+  disclaimer: string;
+  error?: string;
+}
 export interface ScreeningResult { screening_id: string; status: string; prototype?: boolean; disclaimer?: string; method?: string; method_description?: string; target_id: string; target_name?: string | null; timestamp_utc: string; completed_utc?: string; start_utc?: string; time_step_min: number; window_min: number; threshold_km: number; top_n?: number; objects_screened?: number; potential_count?: number; minimum_separation_km: number | null; tca_utc: string | null; results: ScreeningRow[]; full_results?: ScreeningRow[]; error?: string }
 export interface Analytics { type_distribution: { label: string; count: number }[]; decision_distribution: { label: string; count: number }[]; ml_distribution: { label: string; count: number }[]; aci_histogram: Histogram[]; model_confidence_histogram: Histogram[]; data_age_histogram: Histogram[]; trajectory_consistency_histogram: Histogram[]; summary: Summary }
 export interface Histogram { bin_start: number; bin_end: number; count: number }

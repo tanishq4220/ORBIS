@@ -120,9 +120,18 @@ def run_pipeline(
     print(f"Current UTC time: {current_time.isoformat()}")
     print(f"Prediction horizon: {horizon_hours:.1f} hours")
 
-    # FACTOR 1: Data Age
+    # FACTOR 1: Data Age (and extract SGP4 B* drag coefficient for drag-aware decay)
     print("\nCalculating Data Age...")
     df["Data_Age_days"] = df["Epoch"].apply(lambda ep: calculate_data_age(ep, current_time))
+
+    bstars = []
+    for _, row in df.iterrows():
+        try:
+            sat = Satrec.twoline2rv(str(row["TLE Line 1"]).strip(), str(row["TLE Line 2"]).strip())
+            bstars.append(float(sat.bstar))
+        except Exception:  # noqa: BLE001
+            bstars.append(np.nan)
+    df["_Bstar"] = bstars
 
     # FACTOR 3: Track / Trajectory Consistency
     print("Calculating SGP4 trajectory consistency...")
@@ -151,7 +160,11 @@ def run_pipeline(
 
     # NORMALIZE FACTORS
     print("\nNormalizing ACI factors...")
-    df["Data_Age_Confidence"] = df["Data_Age_days"].apply(normalize_data_age)
+    df["Data_Age_Confidence"] = df.apply(
+        lambda row: normalize_data_age(row["Data_Age_days"], bstar=row["_Bstar"]),
+        axis=1,
+    )
+    df.drop(columns=["_Bstar"], inplace=True)
     df["Prediction_Confidence"] = df["Prediction_Error_km"].apply(normalize_prediction_error)
     df["Track_Confidence"] = df["Trajectory_Consistency"].apply(normalize_trajectory_consistency)
     df["Model_Confidence_Normalized"] = df["Model_Confidence"].apply(normalize_model_confidence)

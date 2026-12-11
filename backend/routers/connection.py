@@ -9,7 +9,7 @@ from models.auth import AuthUser
 from models.workstation import ConnectionConfig, ConnectionTest
 
 router = APIRouter()
-SCIENCE_GET = re.compile(r"^(health|summary|analytics|positions|search|objects|objects/[\w.-]+(?:/(?:state|trajectory|telemetry))?|conjunctions/history(?:/[\w-]+)?)$")
+SCIENCE_GET = re.compile(r"^(health|summary|analytics|positions|search|objects|objects/[\w.-]+(?:/(?:state|trajectory|telemetry|proximity))?|conjunctions/history(?:/[\w-]+)?)$")
 
 
 @router.get("/connection", response_model=ConnectionConfig)

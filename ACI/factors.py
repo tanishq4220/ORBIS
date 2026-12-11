@@ -211,10 +211,14 @@ def calculate_trajectory_consistency(
     positions
 ):
     """
-    Convert trajectory direction changes
-    into a 0–1 consistency score.
+    Evaluate SGP4 orbital arc stability as a 0-1 consistency score.
 
-    Higher = more consistent.
+    Measures curvature regularity (variation in step-to-step turning angles),
+    chord-speed smoothness (coefficient of variation of step displacements),
+    and physical altitude continuity rather than penalizing natural orbital
+    curvature around Earth.
+
+    Higher = smoother, physically consistent trajectory.
     """
 
     if positions is None:
@@ -230,62 +234,52 @@ def calculate_trajectory_consistency(
 
         return np.nan
 
-    if len(positions) < 3:
+    if len(positions) < 3 or not np.all(np.isfinite(positions)):
         return np.nan
+
+    radii = np.linalg.norm(positions, axis=1)
+    if np.any(radii < 6371.0):
+        # Sub-surface / decayed state indicates invalid or unstable arc
+        return 0.0
 
     movement_vectors = np.diff(
         positions,
         axis=0
     )
+    step_lengths = np.linalg.norm(movement_vectors, axis=1)
+    if np.any(step_lengths == 0):
+        return np.nan
+
+    mean_step = float(np.mean(step_lengths))
+    speed_cv = float(np.std(step_lengths) / mean_step) if mean_step > 0 else 1.0
 
     angles = []
-
-    for i in range(
-        len(movement_vectors) - 1
-    ):
-
+    for i in range(len(movement_vectors) - 1):
         v1 = movement_vectors[i]
         v2 = movement_vectors[i + 1]
+        norm1 = step_lengths[i]
+        norm2 = step_lengths[i + 1]
 
-        norm1 = np.linalg.norm(v1)
-        norm2 = np.linalg.norm(v2)
-
-        if (
-            norm1 == 0
-            or norm2 == 0
-        ):
-            continue
-
-        cosine_angle = (
-            np.dot(v1, v2)
-            /
-            (norm1 * norm2)
-        )
-
-        cosine_angle = np.clip(
-            cosine_angle,
-            -1.0,
-            1.0
-        )
-
-        angle = np.degrees(
-            np.arccos(
-                cosine_angle
-            )
-        )
-
-        angles.append(angle)
+        cosine_angle = np.dot(v1, v2) / (norm1 * norm2)
+        cosine_angle = np.clip(cosine_angle, -1.0, 1.0)
+        angles.append(float(np.degrees(np.arccos(cosine_angle))))
 
     if not angles:
         return np.nan
 
-    average_turn_angle = np.mean(
-        angles
-    )
+    angles_arr = np.asarray(angles, dtype=float)
+    angle_std = float(np.std(angles_arr))
+    angle_jump = float(np.mean(np.abs(np.diff(angles_arr)))) if len(angles_arr) >= 2 else 0.0
 
-    consistency = (
-        1.0
-        - average_turn_angle / 180.0
+    # Penalize irregular curvature (jitter) and speed instability, not steady orbital turning
+    angular_jitter_penalty = min(1.0, angle_std / 20.0)
+    speed_jitter_penalty = min(1.0, speed_cv / 0.30)
+    step_jump_penalty = min(1.0, angle_jump / 15.0)
+
+    consistency = 1.0 - (
+        0.45 * angular_jitter_penalty
+        + 0.35 * speed_jitter_penalty
+        + 0.20 * step_jump_penalty
     )
 
     return float(

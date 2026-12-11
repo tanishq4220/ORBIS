@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./api";
-import type { Analytics, ConnectionConfig, HealthResponse, OrbisObject, PositionsResponse, ScreeningHistoryItem, Summary, TelemetryResponse, TrajectoryResponse } from "./orbis";
+import type { Analytics, ConnectionConfig, HealthResponse, OrbisObject, PositionsResponse, ProximitySensorResponse, ScreeningHistoryItem, Summary, TelemetryResponse, TrajectoryResponse } from "./orbis";
 import { useOrbisStore } from "./store";
 
 export function useDebounced<T>(value: T, delay = 280): T {
@@ -41,6 +41,18 @@ export function useObjectData(id: string | null) {
   const trajectory = useQuery({ queryKey: ["trajectory", id, start], queryFn: () => apiGet<TrajectoryResponse>(`/objects/${id}/trajectory?hours=1.5&step_minutes=1&start_utc=${encodeURIComponent(start || "")}`), enabled: !!id && !!start, staleTime: 60000, retry: false });
   const current = live ? (!state.isError ? state.data?.state : undefined) : (!telemetry.isError ? telemetry.data?.points[index] : undefined);
   return { object, state, trajectory, telemetry, current };
+}
+
+export function useProximitySensor(id: string | null, radiusKm = 250, limit = 8) {
+  const live = useOrbisStore(s => s.live);
+  return useQuery({
+    queryKey: ["proximity", id, radiusKm, limit],
+    queryFn: () => apiGet<ProximitySensorResponse>(`/objects/${id}/proximity?radius_km=${radiusKm}&limit=${limit}`),
+    enabled: !!id,
+    refetchInterval: live ? 15000 : false,
+    staleTime: 10000,
+    retry: false,
+  });
 }
 
 export type ObjectData = ReturnType<typeof useObjectData>;

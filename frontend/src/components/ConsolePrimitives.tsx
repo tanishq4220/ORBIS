@@ -20,8 +20,8 @@ export function MetricCard({ label, value, hint, tone = "cyan" }: { label: strin
 }
 export function StatusChip({ value, testId }: { value: string | null | undefined; testId?: string }) {
   const unique = useId(); const text = value || "N/A";
-  const good = ["FAST", "RELIABLE", "CLEAR", "OPERATIONAL", "OK", "AVAILABLE", "CONNECTED"].includes(text);
-  const bad = ["ERROR", "OFFLINE", "POTENTIAL_CONJUNCTION", "DEGRADED"].includes(text);
+  const good = ["FAST", "RELIABLE", "CLEAR", "OPERATIONAL", "OK", "AVAILABLE", "CONNECTED", "NOMINAL"].includes(text);
+  const bad = ["ERROR", "OFFLINE", "POTENTIAL_CONJUNCTION", "DEGRADED", "CRITICAL"].includes(text);
   return <span data-testid={testId || `status-${slug(text)}-${slug(unique)}`} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm border px-1.5 py-1 font-mono text-[8px] tracking-wide ${good ? "border-emerald-400/15 bg-emerald-400/5 text-emerald-300" : bad ? "border-red-400/20 bg-red-400/5 text-red-300" : "border-amber-400/15 bg-amber-400/5 text-amber-200"}`}><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current" />{text.replaceAll("_", " ")}</span>;
 }
 export function ObjectTable({ objects, onSelect }: { objects: OrbisObject[]; onSelect: (id: string) => void }) {

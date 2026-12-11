@@ -25,11 +25,11 @@ def test_iss_aci_ml_values_match_backend():
         assert resp.status_code == 200, f"GET /objects/25544 -> {resp.status_code} {resp.text[:200]}"
         body = resp.json()
         assert body["id"] == "25544"
-        assert abs(body["aci"] - 0.672143) < 1e-3, f"aci {body['aci']} drifted from expected ~0.672143"
+        assert abs(body["aci"] - 0.747331) < 1e-3, f"aci {body['aci']} drifted from expected ~0.747331"
         assert abs(body["model_confidence"] - 0.463801) < 1e-3, (
             f"model_confidence {body['model_confidence']} drifted from expected ~0.463801"
         )
-        assert body["decision"] == "DEEP"
+        assert body["decision"] == "FAST"
         assert body["ml_prediction"] == "LOW_CONFIDENCE"
     finally:
         client.close()

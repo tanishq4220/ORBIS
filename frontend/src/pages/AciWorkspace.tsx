@@ -93,9 +93,9 @@ export default function AciWorkspace() {
           <div className="rounded border border-slate-800 bg-[#080e18] p-3.5">
             <div className="font-mono text-[10px] font-bold text-cyan-300">FACTOR 1 · DATA AGE</div>
             <p className="mt-1.5 text-slate-400 leading-5">
-              Evaluates elapsed time since TLE epoch. Exponential decay models degradation due to unmodeled atmospheric drag and solar radiation pressure.
+              Evaluates elapsed time since TLE epoch. Drag-aware exponential decay models atmospheric drag and solar radiation uncertainty growth.
             </p>
-            <div className="mt-2 font-mono text-[9px] text-slate-500">Normalizer: linear threshold (7-day cutoff)</div>
+            <div className="mt-2 font-mono text-[9px] text-slate-500">Normalizer: 0.5^(age / half_life), scaled by B*</div>
           </div>
 
           <div className="rounded border border-slate-800 bg-[#080e18] p-3.5">
@@ -103,15 +103,15 @@ export default function AciWorkspace() {
             <p className="mt-1.5 text-slate-400 leading-5">
               Ground-truth precise orbit validation. Compares SGP4 ECEF position against IGS precise GPS ephemerides at coincident timestamps.
             </p>
-            <div className="mt-2 font-mono text-[9px] text-slate-500">Normalizer: 1.0 - (error_km / 100 km)</div>
+            <div className="mt-2 font-mono text-[9px] text-slate-500">Normalizer: exp(-error_km / 10.0); re-normalized if N/A</div>
           </div>
 
           <div className="rounded border border-slate-800 bg-[#080e18] p-3.5">
             <div className="font-mono text-[10px] font-bold text-sky-300">FACTOR 3 · SGP4 ARC</div>
             <p className="mt-1.5 text-slate-400 leading-5">
-              Evaluates SGP4 numerical stability along the orbital propagation arc. Quantifies smooth velocity and position progression.
+              Evaluates SGP4 orbital arc stability via curvature regularity and chord-speed smoothness across uniform steps without penalizing LEO curvature.
             </p>
-            <div className="mt-2 font-mono text-[9px] text-slate-500">Normalizer: trajectory consistency [0–1]</div>
+            <div className="mt-2 font-mono text-[9px] text-slate-500">Normalizer: curvature & speed-jitter consistency [0–1]</div>
           </div>
 
           <div className="rounded border border-slate-800 bg-[#080e18] p-3.5">
